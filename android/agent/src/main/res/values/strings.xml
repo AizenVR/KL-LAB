@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KL Remote Agent</string>
+    <string name="btn_start">Iniciar captura</string>
+    <string name="btn_stop">Parar</string>
+    <string name="status_idle">Pronto.</string>
+    <string name="status_unconfigured">APK sem configuração de servidor. Gere pelo KL Remote Builder.</string>
+    <string name="status_waiting_consent">Aguardando o consentimento de captura de tela…</string>
+    <string name="status_denied">Captura de tela negada.</string>
+    <string name="status_transmitting">Transmitindo para %1$s. Deixe o app em segundo plano.</string>
+    <string name="status_stopped">Transmissão parada.</string>
+    <string name="notif_channel">Transmissão de tela</string>
+    <string name="notif_title">KL Remote Agent</string>
+    <string name="notif_text">Transmitindo a tela para o painel.</string>
+</resources>

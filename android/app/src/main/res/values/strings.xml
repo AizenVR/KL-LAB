@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KL Remote</string>
+
+    <string name="cd_build">Gerar APK</string>
+    <string name="cd_back">Voltar</string>
+
+    <string name="conn_online">Conectado · %1$d online de %2$d · %3$s</string>
+    <string name="conn_connecting">Conectando a %1$s…</string>
+    <string name="conn_disconnected">Sem conexão com %1$s</string>
+    <string name="conn_no_server">Servidor não configurado</string>
+
+    <string name="empty_no_server">Configure o servidor do painel para ver os dispositivos.</string>
+    <string name="empty_disconnected">Sem conexão com %1$s. Confira o servidor e o token.</string>
+    <string name="empty_no_devices">Nenhum dispositivo conectado ainda.</string>
+    <string name="action_open_build">Configurar servidor</string>
+
+    <string name="net_wifi">Wi-Fi</string>
+    <string name="net_cellular">Celular</string>
+    <string name="net_ethernet">Ethernet</string>
+    <string name="net_offline">Sem rede</string>
+
+    <string name="watch_waiting">Aguardando quadros…</string>
+    <string name="watch_title">Ao vivo</string>
+
+    <string name="build_title">Gerar APK</string>
+    <string name="label_url">Servidor do painel</string>
+    <string name="hint_url">192.168.0.10:8765</string>
+    <string name="label_token">Token (opcional)</string>
+    <string name="hint_token">mesmo token do painel</string>
+    <string name="btn_generate">Gerar APK</string>
+    <string name="btn_install">Instalar agora</string>
+    <string name="status_idle">Informe o servidor. O APK gerado já sai apontando para ele.</string>
+    <string name="status_need_url">Informe o servidor do painel.</string>
+    <string name="status_bad_url">Endereço inválido. Use host:porta ou ws://host:porta/ws.</string>
+    <string name="status_generating">Gerando APK…</string>
+    <string name="status_done">APK salvo em Downloads/%1$s. Toque em Instalar agora ou instale pelo gerenciador de arquivos.</string>
+    <string name="status_failed">Falha ao gerar: %1$s</string>
+    <string name="status_no_installer">Não achei o instalador de pacotes. Instale pelo gerenciador de arquivos em Downloads.</string>
+</resources>

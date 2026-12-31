@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KL Remote — Painel</title>
+<style>
+  :root { color-scheme: dark; --bg:#0a0c10; --surf:#14181f; --surf2:#1b212b; --line:#232a35; --text:#e6eaf0; --mut:#8a94a6; --acc:#3b82f6; --grn:#22c55e; --amb:#f59e0b; --red:#ef4444; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--surf); border-bottom: 1px solid var(--line); }
+  header strong { letter-spacing: .03em; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #6b7280; flex: none; }
+  .dot.on { background: var(--grn); box-shadow: 0 0 8px var(--grn); }
+  .dot.warn { background: var(--amb); }
+  #conn { color: var(--mut); font-size: 12px; }
+  .spacer { flex: 1; }
+  input { width: 150px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  button { background: var(--acc); color: #fff; border: 0; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+  .layout { display: flex; height: calc(100% - 57px); }
+  aside { width: 320px; flex: none; overflow-y: auto; padding: 12px; border-right: 1px solid var(--line); }
+  .dev { background: var(--surf); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; cursor: pointer; }
+  .dev:hover { border-color: #33405a; }
+  .dev.sel { border-color: var(--acc); }
+  .dev .top { display: flex; align-items: center; gap: 8px; }
+  .dev .name { font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dev .model { color: var(--mut); font-size: 12px; margin-top: 2px; }
+  .dev .info { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; color: var(--mut); font-size: 12px; }
+  .dev .info b { color: var(--text); font-weight: 500; }
+  .dev.off { opacity: .55; }
+  main { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: hidden; }
+  canvas { max-width: 100%; max-height: 100%; background: #000; border: 1px solid var(--line); border-radius: 6px; display: block; }
+  #empty { color: var(--mut); text-align: center; padding: 24px; }
+</style>
+</head>
+<body>
+<header>
+  <span id="dot" class="dot"></span>
+  <strong>KL Remote</strong>
+  <span id="conn">desconectado</span>
+  <span class="spacer"></span>
+  <input id="token" type="password" placeholder="Token" autocomplete="off">
+  <button id="connect">Conectar</button>
+</header>
+<div class="layout">
+  <aside id="devices"></aside>
+  <main>
+    <div id="empty">Selecione um dispositivo à esquerda.</div>
+    <canvas id="screen" hidden></canvas>
+  </main>
+</div>
+<script>
+(() => {
+  const dot = document.getElementById('dot');
+  const conn = document.getElementById('conn');
+  const devicesEl = document.getElementById('devices');
+  const tokenEl = document.getElementById('token');
+  const canvas = document.getElementById('screen');
+  const empty = document.getElementById('empty');
+  const ctx = canvas.getContext('2d');
+
+  let ws = null;
+  let devices = [];
+  let selected = null;
+  let pending = null;
+  let decoding = false;
+  let frameTimes = [];
+
+  tokenEl.value = new URLSearchParams(location.search).get('token') || localStorage.getItem('kl_token') || '';
+
+  const nlabel = (n) => ({ wifi: 'Wi-Fi', '5g': '5G', '4g': '4G', '3g': '3G', '2g': '2G', cellular: 'Celular', ethernet: 'Ethernet' }[n] || 'Sem rede');
+
+  function renderDevices() {
+    devicesEl.innerHTML = '';
+    if (!devices.length) {
+      const p = document.createElement('div');
+      p.style.cssText = 'color:var(--mut);padding:12px 4px;font-size:13px';
+      p.textContent = 'Nenhum dispositivo conectado.';
+      devicesEl.appendChild(p);
+      return;
+    }
+    for (const d of devices) {
+      const el = document.createElement('div');
+      el.className = 'dev' + (d.online ? '' : ' off') + (selected === d.id ? ' sel' : '');
+      const bat = typeof d.battery === 'number' && d.battery >= 0 ? `<b>${d.battery}%</b>` : '<b>--</b>';
+      el.innerHTML = `
+        <div class="top"><span class="dot ${d.online ? 'on' : ''}"></span><span class="name"></span></div>
+        <div class="model"></div>
+        <div class="info"><span>${bat} bateria</span><span>${nlabel(d.network)}</span><span><b></b></span></div>`;
+      el.querySelector('.name').textContent = d.name || 'Android';
+      el.querySelector('.model').textContent = d.model || '';
+      el.querySelector('.info b').textContent = d.ip || '—';
+      el.addEventListener('click', () => {
+        selected = d.id;
+        frameTimes = [];
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'watch', id: d.id }));
+        renderDevices();
+        setConn();
+      });
+      devicesEl.appendChild(el);
+    }
+  }
+
+  function setConn() {
+    if (!ws || ws.readyState !== 1) { dot.className = 'dot warn'; conn.textContent = 'desconectado'; return; }
+    dot.className = 'dot on';
+    const online = devices.filter(d => d.online).length;
+    let txt = `${online} online / ${devices.length} dispositivo(s)`;
+    if (selected) {
+      const d = devices.find(x => x.id === selected);
+      if (d) {
+        txt += ` · assistindo ${d.name || 'Android'}`;
+        if (frameTimes.length >= 2) {
+          const span = (frameTimes[frameTimes.length - 1] - frameTimes[0]) / 1000;
+          txt += ` · ${((frameTimes.length - 1) / span).toFixed(1)} fps`;
+        }
+      }
+    }
+    conn.textContent = txt;
+  }
+
+  async function pump() {
+    requestAnimationFrame(pump);
+    if (!pending || decoding) return;
+    const blob = pending;
+    pending = null;
+    decoding = true;
+    try {
+      const bmp = await createImageBitmap(blob);
+      if (canvas.width !== bmp.width || canvas.height !== bmp.height) {
+        canvas.width = bmp.width;
+        canvas.height = bmp.height;
+      }
+      ctx.drawImage(bmp, 0, 0);
+      bmp.close();
+      canvas.hidden = false;
+      empty.hidden = true;
+      frameTimes.push(performance.now());
+      while (frameTimes.length > 30) frameTimes.shift();
+      setConn();
+    } catch (err) {
+      // quadro invalido: descarta
+    } finally {
+      decoding = false;
+    }
+  }
+  requestAnimationFrame(pump);
+
+  function connect() {
+    if (ws) { ws.onclose = null; ws.close(); ws = null; }
+    const token = tokenEl.value.trim();
+    localStorage.setItem('kl_token', token);
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const q = new URLSearchParams({ role: 'viewer' });
+    if (token) q.set('token', token);
+    ws = new WebSocket(`${proto}://${location.host}/ws?${q}`);
+    ws.binaryType = 'blob';
+    ws.onopen = () => { if (selected) ws.send(JSON.stringify({ type: 'watch', id: selected })); setConn(); };
+    ws.onmessage = (ev) => {
+      if (typeof ev.data === 'string') {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'devices') {
+            devices = Array.isArray(msg.devices) ? msg.devices : [];
+            renderDevices();
+            setConn();
+          }
+        } catch (err) { /* ignora */ }
+        return;
+      }
+      if (selected) pending = ev.data;
+    };
+    ws.onclose = () => { setConn(); setTimeout(connect, 2000); };
+    setConn();
+  }
+
+  document.getElementById('connect').addEventListener('click', connect);
+  connect();
+})();
+</script>
+</body>
+</html>

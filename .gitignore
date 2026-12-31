@@ -1,0 +1,14 @@
+# Android
+android/.gradle/
+android/local.properties
+android/**/build/
+android/*.iml
+android/.idea/
+android/.kotlin/
+android/app/src/main/assets/agent_template.apk
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/

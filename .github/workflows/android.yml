@@ -1,0 +1,44 @@
+name: Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - "freebuff/**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build builder + agent
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Upload builder APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: kl-remote-builder
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload agent template APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: kl-remote-agent-template
+          path: android/agent/build/outputs/apk/debug/agent-debug.apk
+          if-no-files-found: error
