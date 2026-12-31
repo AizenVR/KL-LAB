@@ -24,12 +24,12 @@
 
     <string name="build_title">Gerar APK</string>
     <string name="label_url">Servidor do painel</string>
-    <string name="hint_url">192.168.0.10:8765</string>
+    <string name="hint_url">kl-remote-lab.onrender.com</string>
     <string name="label_token">Token (opcional)</string>
     <string name="hint_token">mesmo token do painel</string>
     <string name="btn_generate">Gerar APK</string>
     <string name="btn_install">Instalar agora</string>
-    <string name="status_idle">Informe o servidor. O APK gerado já sai apontando para ele.</string>
+    <string name="status_idle">Servidor padrão já preenchido. Toque em Gerar APK e depois em Instalar agora.</string>
     <string name="status_need_url">Informe o servidor do painel.</string>
     <string name="status_bad_url">Endereço inválido. Use host:porta ou ws://host:porta/ws.</string>
     <string name="status_generating">Gerando APK…</string>

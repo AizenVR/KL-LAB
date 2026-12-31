@@ -6,9 +6,21 @@ KL Remote — monitoramento de tela Android em tempo real, em três pedaços:
 - `android/agent/` — **KL Remote Agent**: template do APK gerado. Lê a configuração embutida, começa a capturar a tela ao abrir e informa bateria/rede/ID ao servidor.
 - `server/` — painel em Python (`aiohttp`). Mantém o registro de dispositivos, filtra os quadros por dispositivo assistido e serve um painel web com o mesmo desenho (lista de dispositivos + tela ao vivo).
 
-## 1. Servidor (PC)
+## 1. Servidor público (Render) — qualquer lugar do mundo
 
-Requer Python 3.11+.
+O `render.yaml` na raiz sobe o servidor pelo Dockerfile em `server/` com HTTPS/WSS automático.
+
+1. Abra https://render.com/deploy?repo=https://github.com/AizenVR/KL-LAB, entre com o GitHub e clique em **Apply**.
+2. O serviço `kl-remote-lab` expõe `https://kl-remote-lab.onrender.com` (confira o subdomínio no painel; se for outro, ajuste `kl.defaultServer` em `android/gradle.properties` e faça push).
+3. Token já definido em `render.yaml` (`KL_TOKEN=kl-7b3e9c1f4a26d58e`) e em `android/gradle.properties` (`kl.defaultToken`).
+
+O plano free do Render hiberna sem tráfego; a primeira conexão pode levar até ~1 min para acordar. Para uso 24/7 sem dormir, troque `plan: free` por um pago.
+
+O app já sai com `kl-remote-lab.onrender.com` e o token como padrão de dashboard e de geração de APK: não precisa digitar nada no aparelho.
+
+## 1b. Servidor local (PC) ou VPS
+
+Requer Python 3.11+ (ou Docker: `docker build -t kl-remote server/ && docker run -p 8765:8080 -e KL_TOKEN=SEU_TOKEN kl-remote`).
 
 ```bash
 cd server
@@ -16,9 +28,11 @@ pip install -r requirements.txt
 python kl_panel.py --port 8765 --token SEU_TOKEN
 ```
 
+Config por variável de ambiente: `PORT` (padrão 8765), `HOST` (padrão 0.0.0.0), `KL_TOKEN` (vazio desliga a checagem). Flags `--port/--host/--token` sobrescrevem.
+
 - Painel web: `http://localhost:8765/?token=SEU_TOKEN`
 - Agentes conectam em `ws://<ip-do-pc>:8765/ws?role=agent&token=SEU_TOKEN`
-- Sem `--token` a checagem é desligada.
+- Sem token a checagem é desligada.
 
 ## 2. Builder (Android)
 

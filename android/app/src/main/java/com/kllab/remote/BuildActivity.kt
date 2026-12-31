@@ -39,8 +39,8 @@ class BuildActivity : Activity() {
         btnInstall = findViewById(R.id.btnInstall)
 
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        etUrl.setText(prefs.getString(KEY_URL, ""))
-        etToken.setText(prefs.getString(KEY_TOKEN, ""))
+        etUrl.setText(prefs.getString(KEY_URL, null) ?: BuildConfig.DEFAULT_SERVER)
+        etToken.setText(prefs.getString(KEY_TOKEN, null) ?: BuildConfig.DEFAULT_TOKEN)
 
         findViewById<ImageButton>(R.id.btnBack).setOnClickListener { finish() }
         btnGenerate.setOnClickListener { generate() }

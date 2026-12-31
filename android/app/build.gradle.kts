@@ -24,7 +24,17 @@ android {
         minSdk = 29
         targetSdk = 34
         versionCode = 1
-        versionName = "0.2.0"
+        versionName = "0.3.0"
+
+        // Servidor/token públicos embutidos no app (android/gradle.properties).
+        val defaultServer = (project.findProperty("kl.defaultServer") as String?) ?: ""
+        val defaultToken = (project.findProperty("kl.defaultToken") as String?) ?: ""
+        buildConfigField("String", "DEFAULT_SERVER", "\"$defaultServer\"")
+        buildConfigField("String", "DEFAULT_TOKEN", "\"$defaultToken\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {

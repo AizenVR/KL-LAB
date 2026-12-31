@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: kl-remote-lab
+    runtime: docker
+    plan: free
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /status
+    envVars:
+      - key: KL_TOKEN
+        value: kl-7b3e9c1f4a26d58e

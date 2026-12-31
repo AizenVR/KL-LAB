@@ -13,6 +13,7 @@ import asyncio
 import hmac
 import json
 import logging
+import os
 import sys
 import time
 from pathlib import Path
@@ -248,16 +249,32 @@ def create_app(token: str) -> web.Application:
     return app
 
 
+def _env_int(name: str, fallback: int) -> int:
+    try:
+        return int(os.environ.get(name, ""))
+    except ValueError:
+        return fallback
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="KL Remote — painel de tela em tempo real (recebe os agentes Android, mostra no navegador)."
     )
-    parser.add_argument("--host", default="0.0.0.0", help="endereço de escuta (padrão: 0.0.0.0)")
-    parser.add_argument("--port", type=int, default=8765, help="porta de escuta (padrão: 8765)")
+    parser.add_argument(
+        "--host",
+        default=os.environ.get("HOST", "0.0.0.0"),
+        help="endereço de escuta (padrão: 0.0.0.0, ou env HOST)",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=_env_int("PORT", 8765),
+        help="porta de escuta (padrão: 8765, ou env PORT)",
+    )
     parser.add_argument(
         "--token",
-        default="",
-        help="token compartilhado entre agentes e painéis; vazio desliga a checagem",
+        default=os.environ.get("KL_TOKEN", ""),
+        help="token compartilhado entre agentes e painéis; vazio desliga a checagem (ou env KL_TOKEN)",
     )
     parser.add_argument("--verbose", "-v", action="store_true", help="log de debug")
     return parser

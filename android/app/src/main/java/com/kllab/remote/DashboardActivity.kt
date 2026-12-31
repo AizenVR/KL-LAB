@@ -54,8 +54,10 @@ class DashboardActivity : Activity(), RelayClient.Listener {
     override fun onResume() {
         super.onResume()
         val prefs = getSharedPreferences(BuildActivity.PREFS, MODE_PRIVATE)
-        server = prefs.getString(BuildActivity.KEY_URL, "").orEmpty().trim()
-        val token = prefs.getString(BuildActivity.KEY_TOKEN, "").orEmpty().trim()
+        server = prefs.getString(BuildActivity.KEY_URL, null).orEmpty().trim()
+            .ifEmpty { BuildConfig.DEFAULT_SERVER.trim() }
+        val token = prefs.getString(BuildActivity.KEY_TOKEN, null).orEmpty().trim()
+            .ifEmpty { BuildConfig.DEFAULT_TOKEN.trim() }
 
         RelayClient.addListener(this)
         RelayClient.watch(null)
