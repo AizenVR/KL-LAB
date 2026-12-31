@@ -26,9 +26,8 @@ object DeviceInfo {
 
     /** Par (percentual 0..100 ou -1 se desconhecido, carregando). */
     fun battery(context: Context): Pair<Int, Boolean> {
-        val intent: Intent? =
-            context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-                ?: return -1 to false
+        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            ?: return -1 to false
         val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
         val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)

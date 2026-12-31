@@ -8,17 +8,21 @@ import android.provider.MediaStore
 import com.android.apksig.ApkSigner
 import org.json.JSONObject
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.zip.CRC32
 
 /**
  * Monta o APK do agente:
  *  1. lê o template embutido nos assets;
- *  2. sobrescreve o bloco fixo kl_config.json com servidor e token;
+ *  2. sobrescreve o bloco fixo de assets/kl_config.json com servidor e token
+ *     e corrige o CRC-32 do ZIP no cabeçalho local e no diretório central;
  *  3. assina (v2) com a chave fixa do laboratório;
  *  4. salva em Downloads.
  *
@@ -35,7 +39,12 @@ object ApkGenerator {
     private const val STORE_PASS = "kllab2026"
     private const val CONFIG_MAGIC = "KL-CFG-V1-"
     private const val CONFIG_BLOCK = 512
+    private const val CONFIG_ENTRY = "assets/kl_config.json"
     private const val SIGNER_NAME = "KL"
+
+    private const val SIG_LOCAL = 0x04034b50
+    private const val SIG_CENTRAL = 0x02014b50
+    private const val SIG_EOCD = 0x06054b50
 
     data class Result(val uri: Uri, val name: String)
 
@@ -43,8 +52,7 @@ object ApkGenerator {
         require(server.isNotEmpty()) { "servidor vazio" }
 
         val template = context.assets.open(TEMPLATE_ASSET).use { it.readBytes() }
-        val offset = findConfigOffset(template)
-        patchConfig(template, offset, server, token)
+        patchConfig(template, server, token)
 
         val cache = context.cacheDir
         val patched = File(cache, "kl_patched.apk").apply { writeBytes(template) }
@@ -76,45 +84,71 @@ object ApkGenerator {
         }
     }
 
-    private fun findConfigOffset(bytes: ByteArray): Int {
-        // O DEX do agente contém a string CONFIG_MAGIC isolada; o bloco real é
-        // seguido imediatamente do início do JSON do bloco de configuração.
-        val marker = (CONFIG_MAGIC + "{\"").toByteArray(Charsets.US_ASCII)
-        var found = -1
-        var i = 0
-        while (i <= bytes.size - marker.size) {
-            var match = true
-            for (j in marker.indices) {
-                if (bytes[i + j] != marker[j]) {
-                    match = false
-                    break
-                }
-            }
-            if (match) {
-                if (found >= 0) throw IllegalStateException("template com marcador duplicado")
-                found = i
-                i += marker.size
-            } else {
-                i++
-            }
-        }
-        if (found < 0) throw IllegalStateException("template sem marcador de configuração")
-        if (found + CONFIG_BLOCK > bytes.size) throw IllegalStateException("bloco de config truncado")
-        return found
-    }
+    /**
+     * Localiza assets/kl_config.json pelo diretório central do ZIP, grava o
+     * bloco novo de 512 bytes e atualiza o CRC-32 nos dois cabeçalhos.
+     */
+    private fun patchConfig(bytes: ByteArray, server: String, token: String) {
+        val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        val size = bytes.size
 
-    private fun patchConfig(bytes: ByteArray, offset: Int, server: String, token: String) {
+        var eocd = -1
+        val minEocd = maxOf(0, size - 22 - 0xFFFF)
+        var i = size - 22
+        while (i >= minEocd) {
+            if (buf.getInt(i) == SIG_EOCD) {
+                eocd = i
+                break
+            }
+            i--
+        }
+        require(eocd >= 0) { "template inválido: EOCD ausente" }
+
+        val totalEntries = buf.getShort(eocd + 10).toInt() and 0xFFFF
+        var pos = buf.getInt(eocd + 16)
+        var localOffset = -1
+        var centralOffset = -1
+
+        for (n in 0 until totalEntries) {
+            require(pos >= 0 && pos + 46 <= size) { "template inválido: diretório central" }
+            require(buf.getInt(pos) == SIG_CENTRAL) { "template inválido: entrada central" }
+            val method = buf.getShort(pos + 10).toInt() and 0xFFFF
+            val compSize = buf.getInt(pos + 20)
+            val nameLen = buf.getShort(pos + 28).toInt() and 0xFFFF
+            val extraLen = buf.getShort(pos + 30).toInt() and 0xFFFF
+            val commentLen = buf.getShort(pos + 32).toInt() and 0xFFFF
+            val name = String(bytes, pos + 46, nameLen, Charsets.UTF_8)
+            if (name == CONFIG_ENTRY) {
+                require(method == 0) { "kl_config.json comprimido no template (noCompress quebrou)" }
+                require(compSize == CONFIG_BLOCK) { "bloco de config com tamanho inesperado: $compSize" }
+                centralOffset = pos
+                localOffset = buf.getInt(pos + 42)
+                break
+            }
+            pos += 46 + nameLen + extraLen + commentLen
+        }
+        require(localOffset >= 0 && centralOffset >= 0) { "template sem $CONFIG_ENTRY" }
+        require(localOffset + 30 <= size && buf.getInt(localOffset) == SIG_LOCAL) { "cabeçalho local inválido" }
+
+        val lNameLen = buf.getShort(localOffset + 26).toInt() and 0xFFFF
+        val lExtraLen = buf.getShort(localOffset + 28).toInt() and 0xFFFF
+        val dataOffset = localOffset + 30 + lNameLen + lExtraLen
+        require(dataOffset + CONFIG_BLOCK <= size) { "bloco de config truncado" }
+
         val json = JSONObject()
             .put("server", server)
             .put("token", token)
             .toString()
         val content = CONFIG_MAGIC.toByteArray(Charsets.US_ASCII) + json.toByteArray(Charsets.UTF_8)
-        if (content.size > CONFIG_BLOCK) {
-            throw IllegalArgumentException("servidor ou token grande demais")
-        }
+        require(content.size <= CONFIG_BLOCK) { "servidor ou token grande demais" }
+
         val block = ByteArray(CONFIG_BLOCK) { ' '.code.toByte() }
         content.copyInto(block, 0, 0, content.size)
-        block.copyInto(bytes, offset, 0, CONFIG_BLOCK)
+        block.copyInto(bytes, dataOffset, 0, CONFIG_BLOCK)
+
+        val crc = CRC32().apply { update(block) }.value.toInt()
+        buf.putInt(localOffset + 14, crc)
+        buf.putInt(centralOffset + 16, crc)
     }
 
     private fun saveToDownloads(context: Context, signed: File, name: String): Result {

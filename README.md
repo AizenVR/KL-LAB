@@ -58,7 +58,7 @@ Regras do servidor: um agente por `id` (o novo derruba o antigo), dispositivos o
 ## Como o APK gerado é montado
 
 1. O agente tem `assets/kl_config.json` sem compressão, com bloco fixo de 512 bytes: `KL-CFG-V1-` + JSON + espaços.
-2. O gerador procura o bloco no APK template e sobrescreve in-place com `{"server":...,"token":...}` (mesmo tamanho).
+2. O gerador acha a entrada `assets/kl_config.json` pelo diretório central do ZIP, sobrescreve in-place com `{"server":...,"token":...}` (mesmo tamanho) e grava o CRC-32 novo no cabeçalho local e no diretório central.
 3. Assina de novo com `apksig` (v2) usando a chave de laboratório `android/app/src/main/assets/kl_signing.p12` (alias `kl`, senha `kllab2026`). Troque a chave e a senha se for distribuir.
 4. Salva em Downloads via MediaStore.
 

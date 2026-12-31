@@ -21,7 +21,6 @@
     <string name="net_offline">Sem rede</string>
 
     <string name="watch_waiting">Aguardando quadros…</string>
-    <string name="watch_title">Ao vivo</string>
 
     <string name="build_title">Gerar APK</string>
     <string name="label_url">Servidor do painel</string>
